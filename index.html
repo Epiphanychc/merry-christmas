@@ -1487,58 +1487,112 @@
             }
         }
 
+        async function fetchWithProgress(url, onProgress) {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const total = Number(res.headers.get('content-length')) || 0;
+            if (!res.body || !total) {
+                const buf = await res.arrayBuffer();
+                if (onProgress) onProgress(100);
+                return new Uint8Array(buf);
+            }
+            const reader = res.body.getReader();
+            const chunks = [];
+            let received = 0;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                received += value.length;
+                if (onProgress) onProgress(Math.min(99, Math.round((received / total) * 100)));
+            }
+            const out = new Uint8Array(received);
+            let offset = 0;
+            for (const c of chunks) { out.set(c, offset); offset += c.length; }
+            if (onProgress) onProgress(100);
+            return out;
+        }
+
+        function withTimeout(promise, ms, label) {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error(label || 'TIMEOUT')), ms))
+            ]);
+        }
+
         async function initMediaPipe() {
             if (!navigator.mediaDevices?.getUserMedia) {
                 throw new Error('NO_CAMERA_API');
             }
             const statusEl = document.getElementById('status-msg');
-            statusEl.textContent = "Loading Local Hand Model...";
-
-            const mp = await import('@mediapipe/tasks-vision');
-            HandLandmarkerClass = mp.HandLandmarker;
-            const vision = await mp.FilesetResolver.forVisionTasks("./assets/vendor/mediapipe/wasm");
-
-            // 优先 GPU，若部分 Windows 核显不兼容则自动无缝降级 CPU
-            try {
-                handLandmarker = await HandLandmarkerClass.createFromOptions(vision, {
-                    baseOptions: { modelAssetPath: "./assets/vendor/mediapipe/hand_landmarker.task", delegate: "GPU" },
-                    runningMode: "VIDEO", numHands: 1
-                });
-            } catch (gpuErr) {
-                console.warn('GPU delegate unavailable, falling back to CPU:', gpuErr);
-                handLandmarker = await HandLandmarkerClass.createFromOptions(vision, {
-                    baseOptions: { modelAssetPath: "./assets/vendor/mediapipe/hand_landmarker.task", delegate: "CPU" },
-                    runningMode: "VIDEO", numHands: 1
-                });
-            }
-
+            const wrapper = document.getElementById('webcam-wrapper');
             video = document.getElementById('webcam');
             canvasCtx = document.getElementById('webcam-preview').getContext('2d');
-            
+
+            // 1. 第一时间先请求并打开摄像头（0 延迟弹出权限框，避免被模型下载阻塞）
+            statusEl.textContent = "Requesting Camera...";
             const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: {ideal: 480}, height: {ideal: 360} } });
             video.srcObject = stream;
-            video.onloadeddata = () => { 
-                video.play(); 
-                const wrapper = document.getElementById('webcam-wrapper');
-                wrapper.style.opacity = 1;
-                const aspect = video.videoWidth / video.videoHeight;
-                wrapper.style.height = (176 / aspect) + 'px';
-                document.getElementById('webcam-preview').width = video.videoWidth;
-                document.getElementById('webcam-preview').height = video.videoHeight;
-                
-                webcamRunning = true;
-                const btnCam = document.getElementById('btn-camera');
-                if (btnCam) {
-                    btnCam.classList.add('active');
-                    const label = btnCam.querySelector('span');
-                    if (label) label.textContent = "Stop";
+            await new Promise((resolve) => {
+                if (video.readyState >= 2) resolve();
+                else video.onloadeddata = () => resolve();
+            });
+            await video.play();
+
+            wrapper.style.opacity = 1;
+            const aspect = (video.videoWidth && video.videoHeight) ? (video.videoWidth / video.videoHeight) : (4 / 3);
+            wrapper.style.height = (176 / aspect) + 'px';
+            document.getElementById('webcam-preview').width = video.videoWidth || 480;
+            document.getElementById('webcam-preview').height = video.videoHeight || 360;
+
+            webcamRunning = true;
+            const btnCam = document.getElementById('btn-camera');
+            if (btnCam) {
+                btnCam.classList.add('active');
+                const label = btnCam.querySelector('span');
+                if (label) label.textContent = "Stop";
+            }
+            if (STATE.isUiVisible) wrapper.style.display = 'flex';
+
+            // 2. 并行下载引擎与模型（带实时百分比进度显示，不再盲等）
+            if (!handLandmarker) {
+                statusEl.textContent = "Loading Hand Engine...";
+                const mp = await import('@mediapipe/tasks-vision');
+                HandLandmarkerClass = mp.HandLandmarker;
+
+                const [vision, modelBuffer] = await Promise.all([
+                    mp.FilesetResolver.forVisionTasks("./assets/vendor/mediapipe/wasm"),
+                    fetchWithProgress("./assets/vendor/mediapipe/hand_landmarker.task", (pct) => {
+                        if (webcamRunning) statusEl.textContent = `Loading Hand Model (${pct}%)...`;
+                    })
+                ]);
+
+                if (!webcamRunning) return;
+                statusEl.textContent = "Initializing Hand Tracker...";
+
+                // 3. GPU 初始化加 6 秒超时保护，Windows 核显若挂起则自动切换 CPU 模式
+                try {
+                    handLandmarker = await withTimeout(
+                        HandLandmarkerClass.createFromOptions(vision, {
+                            baseOptions: { modelAssetBuffer: modelBuffer.slice(), delegate: "GPU" },
+                            runningMode: "VIDEO", numHands: 1
+                        }),
+                        6000,
+                        'GPU_INIT_TIMEOUT'
+                    );
+                } catch (gpuErr) {
+                    console.warn('GPU delegate failed or timed out, switching to CPU:', gpuErr);
+                    statusEl.textContent = "Switching to Compatible CPU Mode...";
+                    handLandmarker = await HandLandmarkerClass.createFromOptions(vision, {
+                        baseOptions: { modelAssetBuffer: modelBuffer, delegate: "CPU" },
+                        runningMode: "VIDEO", numHands: 1
+                    });
                 }
-                if(STATE.isUiVisible) {
-                    wrapper.style.display = 'flex';
-                }
-                statusEl.textContent = "Hand Tracking Ready · Open / Fist / Point / Thumb";
-                predictWebcam(); 
-            };
+            }
+
+            if (!webcamRunning) return;
+            statusEl.textContent = "Hand Tracking Ready · Open / Fist / Point / Thumb";
+            predictWebcam();
         }
 
         function toggleCamera() {
