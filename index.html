@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Nagisa Luxury Tree (Exmouth Edition)</title>
+    <title>Merry Christmas · Nordic Frost</title>
+    <!-- 异步非阻塞加载手写字体：国内直连即使无法访问 Google Fonts 也绝不卡顿首屏 -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Pinyon+Script&display=swap" media="print" onload="this.media='all'">
     
     <style>
         /* --- 1. 字体层级：手写体主标题 + 衬线副标题 + 现代极细无衬线控件 --- */
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Pinyon+Script&display=swap');
 
         :root {
             --accent: #93c5fd;
@@ -355,8 +356,8 @@
     <script type="importmap">
         {
             "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+                "three": "./assets/vendor/three/build/three.module.js",
+                "three/addons/": "./assets/vendor/three/examples/jsm/",
                 "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
             }
         }
@@ -364,7 +365,6 @@
 </head>
 
 <body data-theme="frost" class="locked">
-    <div id="loader"></div>
 
     <!-- 极光冰晶入场密码锁（端到端 AES-256-GCM 加密相册与音乐解锁） -->
     <div id="vault-gate">
@@ -440,8 +440,7 @@
         import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
         import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
         import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; 
-        import { FilesetResolver, HandLandmarker, DrawingUtils } from '@mediapipe/tasks-vision';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
         const CONFIG = {
             colors: {
@@ -496,7 +495,7 @@
         let baseAnchorGroup = null, baseRingParticles = null, baseGlowMesh = null;
         let sceneLights = {};
         let audioCtx = null, audioAnalyser = null, audioDataArray = null, audioSourceConnected = false;
-        let handLandmarker, video, drawingUtils, canvasCtx, webcamRunning = false;
+        let handLandmarker, HandLandmarkerClass = null, video, canvasCtx, webcamRunning = false;
         let caneTexture, snowTexture, heartTexture, glowTexture, starburstTexture, baseRingTexture;
         let matLib = {}, matBuckets = {};
         
@@ -525,14 +524,6 @@
             setupEvents(); 
             
             switchTheme(1); // 默认首屏：极光冰晶 (Nordic Frost)
-
-            // 极速柔和褪去遮罩，直接呈现星尘汇聚演出
-            const loader = document.getElementById('loader');
-            requestAnimationFrame(() => {
-                loader.style.opacity = 0;
-                setTimeout(() => loader.remove(), 950);
-            });
-
             animate(); 
         }
 
@@ -1422,9 +1413,11 @@
         }
 
         async function initMediaPipe() {
-            const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
-            handLandmarker = await HandLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: "GPU" }, runningMode: "VIDEO", numHands: 1 });
-            video = document.getElementById('webcam'); canvasCtx = document.getElementById('webcam-preview').getContext('2d'); drawingUtils = new DrawingUtils(canvasCtx);
+            const mp = await import('@mediapipe/tasks-vision');
+            HandLandmarkerClass = mp.HandLandmarker;
+            const vision = await mp.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
+            handLandmarker = await HandLandmarkerClass.createFromOptions(vision, { baseOptions: { modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`, delegate: "GPU" }, runningMode: "VIDEO", numHands: 1 });
+            video = document.getElementById('webcam'); canvasCtx = document.getElementById('webcam-preview').getContext('2d');
             
             if (navigator.mediaDevices?.getUserMedia) {
                 const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: {ideal: 640}, height: {ideal: 480} } });
@@ -1494,7 +1487,7 @@
             ctx.shadowBlur = 12;
 
             // 绘制手部骨架连线
-            const connections = HandLandmarker.HAND_CONNECTIONS;
+            const connections = HandLandmarkerClass ? HandLandmarkerClass.HAND_CONNECTIONS : [];
             ctx.beginPath();
             for (let i = 0; i < connections.length; i++) {
                 const start = landmarks[connections[i].start];
