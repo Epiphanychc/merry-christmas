@@ -454,8 +454,8 @@
                 barbieHot: 0xff1694, barbieSoft: 0xffb7c5
             },
             particles: { 
-                count: 1150, dustCount: 1100, treeHeight: 28, treeRadius: 9.2,
-                snowCount: 1400, snowSpeed: 10, phaseBuckets: 8
+                count: 1850, dustCount: 1600, treeHeight: 28, treeRadius: 9.2,
+                snowCount: 2200, snowSpeed: 10, phaseBuckets: 8
             },
             camera: { z: 55 },
             gestures: { palmOpenThreshold: 0.35, sensitivity: 6.0 }
@@ -538,9 +538,9 @@
             camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 2000);
             camera.position.set(0, 0, CONFIG.camera.z); 
 
-            renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance", depth: true });
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", depth: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
             renderer.toneMapping = THREE.ACESFilmicToneMapping; 
             renderer.toneMappingExposure = 1.08; 
             document.getElementById('canvas-container').appendChild(renderer.domElement);
@@ -578,8 +578,7 @@
         }
 
         function setupPostProcessing() {
-            // 半分辨率 Bloom：光晕更柔和，GPU 渲染负载直接减半
-            bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)), 0.42, 0.65, 0.68);
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.44, 0.62, 0.66);
             composer = new EffectComposer(renderer);
             composer.addPass(new RenderPass(scene, camera));
             composer.addPass(bloomPass);
@@ -722,48 +721,52 @@
         }
 
         function createMaterials() {
-            // 全系列采用轻量高速 MeshStandardMaterial（彻底移除极其耗显卡的全屏 transmission 折射 Pass）
-            matLib.gold = new THREE.MeshStandardMaterial({ color: CONFIG.colors.gold, metalness: 0.92, roughness: 0.18, envMapIntensity: 2.0, emissive: 0x664400, emissiveIntensity: 0.35 });
-            matLib.green = new THREE.MeshStandardMaterial({ color: CONFIG.colors.green, metalness: 0.45, roughness: 0.3, emissive: 0x002400, emissiveIntensity: 0.2 });
-            matLib.red = new THREE.MeshStandardMaterial({ color: CONFIG.colors.red, metalness: 0.6, roughness: 0.2, emissive: 0x440000, emissiveIntensity: 0.45 });
+            // 恢复 MeshPhysicalMaterial 镜面清漆 (clearcoat) 与极光彩虹色散 (iridescence)，仅关闭耗时的全屏 transmission Pass
+            matLib.gold = new THREE.MeshStandardMaterial({ color: CONFIG.colors.gold, metalness: 1.0, roughness: 0.15, envMapIntensity: 2.5, emissive: 0x664400, emissiveIntensity: 0.35 });
+            matLib.green = new THREE.MeshStandardMaterial({ color: CONFIG.colors.green, metalness: 0.4, roughness: 0.3, emissive: 0x002400, emissiveIntensity: 0.2 });
+            matLib.red = new THREE.MeshPhysicalMaterial({ color: CONFIG.colors.red, metalness: 0.6, roughness: 0.18, clearcoat: 1.0, emissive: 0x440000, emissiveIntensity: 0.45 });
             matLib.candy = new THREE.MeshStandardMaterial({ map: caneTexture, roughness: 0.3, metalness: 0.1, emissive: 0x222222, emissiveIntensity: 0.22 });
-            matLib.starGold = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.8, metalness: 1.0, roughness: 0.05 });
-            matLib.frameGold = new THREE.MeshStandardMaterial({ color: CONFIG.colors.gold, metalness: 0.9, roughness: 0.2 });
+            matLib.starGold = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.9, metalness: 1.0, roughness: 0.05 });
+            matLib.frameGold = new THREE.MeshStandardMaterial({ color: CONFIG.colors.gold, metalness: 1.0, roughness: 0.2 });
 
-            // --- 极光冰晶 (Nordic Frost) 高速清透材质：冰川银白 + 雾蓝 + 极光淡紫 ---
+            // --- 极光冰晶 (Nordic Frost) 高定水晶材质：清漆高光 + 极光彩虹色散 + 高透冷光 ---
             const frostTex = createFrostTexture();
-            matLib.ice = new THREE.MeshStandardMaterial({ 
-                color: CONFIG.colors.iceSilver, metalness: 0.35, roughness: 0.12,
-                roughnessMap: frostTex, envMapIntensity: 2.2,
-                transparent: true, opacity: 0.88,
-                emissive: 0x38bdf8, emissiveIntensity: 0.42 
+            matLib.ice = new THREE.MeshPhysicalMaterial({ 
+                color: CONFIG.colors.iceSilver, metalness: 0.18, roughness: 0.07,
+                roughnessMap: frostTex,
+                clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 2.5,
+                iridescence: 0.9, iridescenceIOR: 1.35, iridescenceThicknessRange: [120, 380],
+                transparent: true, opacity: 0.86,
+                emissive: 0x38bdf8, emissiveIntensity: 0.46 
             });
-            matLib.frozenCyan = new THREE.MeshStandardMaterial({
-                color: CONFIG.colors.iceBlue, metalness: 0.55, roughness: 0.14, envMapIntensity: 1.8,
-                emissive: 0x7dd3fc, emissiveIntensity: 0.82
+            matLib.frozenCyan = new THREE.MeshPhysicalMaterial({
+                color: CONFIG.colors.iceBlue, metalness: 0.55, roughness: 0.12, envMapIntensity: 2.1,
+                emissive: 0x7dd3fc, emissiveIntensity: 0.92,
+                clearcoat: 1.0, iridescence: 0.6
             });
-            matLib.frozenMagenta = new THREE.MeshStandardMaterial({
-                color: CONFIG.colors.iceAurora, metalness: 0.48, roughness: 0.18, envMapIntensity: 1.6,
-                emissive: 0xa78bfa, emissiveIntensity: 0.72
+            matLib.frozenMagenta = new THREE.MeshPhysicalMaterial({
+                color: CONFIG.colors.iceAurora, metalness: 0.48, roughness: 0.16, envMapIntensity: 1.9,
+                emissive: 0xa78bfa, emissiveIntensity: 0.82,
+                clearcoat: 1.0, iridescence: 0.65
             });
-            matLib.starIce = new THREE.MeshStandardMaterial({ 
-                color: 0xf0f9ff, emissive: 0xbae6fd, emissiveIntensity: 2.1, 
-                metalness: 0.3, roughness: 0.08
+            matLib.starIce = new THREE.MeshPhysicalMaterial({ 
+                color: 0xf0f9ff, emissive: 0xbae6fd, emissiveIntensity: 2.3, 
+                metalness: 0.25, roughness: 0.04, clearcoat: 1.0, iridescence: 0.5
             });
-            matLib.snow = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.35, roughness: 0.35, emissive: 0x94a3b8, emissiveIntensity: 0.45 });
+            matLib.snow = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.35, roughness: 0.3, emissive: 0x94a3b8, emissiveIntensity: 0.48 });
             
-            matLib.barbieMain = new THREE.MeshStandardMaterial({ color: CONFIG.colors.barbieHot, metalness: 0.35, roughness: 0.15, emissive: 0x55002a, emissiveIntensity: 0.42 });
-            matLib.barbieSoft = new THREE.MeshStandardMaterial({ color: CONFIG.colors.barbieSoft, metalness: 0.2, roughness: 0.35, emissive: 0x442233, emissiveIntensity: 0.28 });
-            matLib.pearl = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.85, roughness: 0.12, envMapIntensity: 1.8, emissive: 0x332233, emissiveIntensity: 0.28 });
-            matLib.starBarbie = new THREE.MeshStandardMaterial({ color: CONFIG.colors.barbieHot, emissive: 0xff0088, emissiveIntensity: 2.5, metalness: 0.5, roughness: 0.1 });
+            matLib.barbieMain = new THREE.MeshPhysicalMaterial({ color: CONFIG.colors.barbieHot, metalness: 0.25, roughness: 0.1, clearcoat: 1.0, emissive: 0x55002a, emissiveIntensity: 0.42 });
+            matLib.barbieSoft = new THREE.MeshStandardMaterial({ color: CONFIG.colors.barbieSoft, metalness: 0.15, roughness: 0.35, emissive: 0x442233, emissiveIntensity: 0.28 });
+            matLib.pearl = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.88, roughness: 0.1, clearcoat: 1.0, iridescence: 1.0, iridescenceIOR: 1.3, envMapIntensity: 2.0, emissive: 0x332233, emissiveIntensity: 0.28 });
+            matLib.starBarbie = new THREE.MeshStandardMaterial({ color: CONFIG.colors.barbieHot, emissive: 0xff0088, emissiveIntensity: 2.6, metalness: 0.5, roughness: 0.1 });
             matLib.frameBarbie = matLib.barbieMain;
 
-            matLib.snowBorder = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7, side: THREE.BackSide });
+            matLib.snowBorder = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72, side: THREE.BackSide });
             matLib.frameIce = matLib.ice;
-            matLib.dust = new THREE.PointsMaterial({ color: CONFIG.colors.iceSilver, size: 0.28, map: glowTexture, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
-            matLib.snowFlake = new THREE.PointsMaterial({ color: 0xeaf6ff, size: 0.72, map: snowTexture, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+            matLib.dust = new THREE.PointsMaterial({ color: CONFIG.colors.iceSilver, size: 0.3, map: glowTexture, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false });
+            matLib.snowFlake = new THREE.PointsMaterial({ color: 0xeaf6ff, size: 0.74, map: snowTexture, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
             matLib.heartFlake = new THREE.PointsMaterial({ color: CONFIG.colors.barbieHot, size: 1.45, map: heartTexture, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
-            matLib.goldenFlake = new THREE.PointsMaterial({ color: 0xffd700, size: 0.6, map: snowTexture, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+            matLib.goldenFlake = new THREE.PointsMaterial({ color: 0xffd700, size: 0.6, map: snowTexture, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
 
             matBuckets = {};
         }
@@ -971,7 +974,7 @@
 
         function createParticles() {
             // 极致性能优化：用 4 个 GPU InstancedMesh + 1 个 Points 替代 3,450 个独立 Mesh（Draw Call 暴降 70 倍！）
-            const sphereGeo = new THREE.SphereGeometry(0.48, 12, 12);
+            const sphereGeo = new THREE.SphereGeometry(0.48, 16, 16);
             const boxGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
             const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0,-0.5,0), new THREE.Vector3(0,0.3,0), new THREE.Vector3(0.1,0.5,0), new THREE.Vector3(0.3,0.4,0)]);
             const candyGeo = new THREE.TubeGeometry(curve, 6, 0.08, 5, false);
@@ -1787,9 +1790,9 @@
                     _dummy.updateMatrix();
                     inst.setMatrixAt(i, _dummy.matrix);
 
-                    // 独立错落星光呼吸
+                    // 独立错落星光呼吸（高通透亮度区间，不压暗基础冰晶色泽）
                     const wave = 0.5 + 0.5 * Math.sin(STATE.time * (1.4 + it.speed * 0.7) + it.offset);
-                    const lum = (0.72 + Math.pow(wave, 2.2) * 0.55 + beat * 0.35) * introScale;
+                    const lum = (0.96 + Math.pow(wave, 2.0) * 0.68 + beat * 0.42) * introScale;
                     _instColor.setRGB(lum, lum, lum);
                     inst.setColorAt(i, _instColor);
                 }
