@@ -250,6 +250,106 @@
             background: #030816; z-index: 100;
             transition: opacity 0.9s ease; pointer-events: none;
         }
+
+        /* --- 4. 极光冰晶入场密码锁 (Private Vault Gate) --- */
+        #vault-gate {
+            position: fixed; inset: 0; z-index: 60;
+            display: flex; align-items: center; justify-content: center;
+            background: radial-gradient(circle at center, rgba(4, 12, 28, 0.56) 0%, rgba(2, 6, 18, 0.86) 100%);
+            backdrop-filter: blur(18px) saturate(125%);
+            -webkit-backdrop-filter: blur(18px) saturate(125%);
+            transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.9s ease;
+        }
+        #vault-gate.unlocked {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .vault-card {
+            width: min(360px, calc(100vw - 40px));
+            padding: 36px 30px 30px;
+            border-radius: 24px;
+            background: rgba(8, 18, 38, 0.58);
+            border: 1px solid rgba(186, 230, 253, 0.24);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(125, 211, 252, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            text-align: center;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .vault-icon {
+            width: 34px; height: 34px; margin-bottom: 12px;
+            color: #bae6fd;
+            filter: drop-shadow(0 0 12px rgba(125, 211, 252, 0.65));
+        }
+        .vault-title {
+            font-family: 'Pinyon Script', Georgia, serif;
+            font-size: 46px; line-height: 1.05;
+            background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-image: linear-gradient(180deg, #ffffff 0%, #e0f2fe 45%, #93c5fd 80%, #c4b5fd 100%);
+            filter: drop-shadow(0 0 14px rgba(125, 211, 252, 0.45));
+        }
+        .vault-sub {
+            margin-top: 4px; margin-bottom: 24px;
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase;
+            color: rgba(186, 230, 253, 0.72);
+        }
+        .vault-form {
+            width: 100%; display: flex; align-items: center; gap: 8px;
+            padding: 6px 6px 6px 16px; box-sizing: border-box;
+            border-radius: 999px;
+            background: rgba(3, 9, 22, 0.65);
+            border: 1px solid rgba(186, 230, 253, 0.28);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .vault-form:focus-within {
+            border-color: rgba(147, 197, 253, 0.72);
+            box-shadow: 0 0 20px rgba(125, 211, 252, 0.24);
+        }
+        .vault-form.shake {
+            animation: vaultShake 0.42s ease;
+            border-color: rgba(248, 113, 113, 0.75);
+        }
+        @keyframes vaultShake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        #vault-input {
+            flex: 1; min-width: 0;
+            background: transparent; border: none; outline: none;
+            color: #f0f9ff; font-size: 14px; letter-spacing: 0.2em;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        #vault-input::placeholder {
+            color: rgba(186, 230, 253, 0.42);
+            letter-spacing: 0.18em; font-size: 11px; text-transform: uppercase;
+        }
+        #vault-submit {
+            width: 36px; height: 36px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg, rgba(147, 197, 253, 0.35), rgba(196, 181, 253, 0.35));
+            border: 1px solid rgba(224, 242, 254, 0.4);
+            color: #ffffff; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+        }
+        #vault-submit:hover {
+            background: linear-gradient(135deg, rgba(147, 197, 253, 0.55), rgba(196, 181, 253, 0.55));
+            box-shadow: 0 0 18px rgba(147, 197, 253, 0.45);
+            transform: scale(1.04);
+        }
+        #vault-submit:disabled { opacity: 0.5; cursor: wait; }
+        #vault-error {
+            margin-top: 14px; height: 16px;
+            font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+            color: rgba(252, 165, 165, 0.9);
+            transition: opacity 0.25s ease;
+        }
+        .vault-hint {
+            margin-top: 6px;
+            font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+            color: rgba(186, 230, 253, 0.42);
+        }
+        body.locked #ui-layer { opacity: 0; pointer-events: none; }
     </style>
 
     <script type="importmap">
@@ -263,8 +363,30 @@
     </script>
 </head>
 
-<body data-theme="frost">
+<body data-theme="frost" class="locked">
     <div id="loader"></div>
+
+    <!-- 极光冰晶入场密码锁（端到端 AES-256-GCM 加密相册与音乐解锁） -->
+    <div id="vault-gate">
+        <div class="vault-card">
+            <svg class="vault-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/>
+                <circle cx="12" cy="12" r="3" fill="rgba(186,230,253,0.22)"/>
+            </svg>
+            <div class="vault-title">Merry Christmas</div>
+            <div class="vault-sub">Private Winter Vault</div>
+            <form class="vault-form" id="vault-form" autocomplete="off">
+                <input id="vault-input" type="password" placeholder="Enter Passcode" autocomplete="off" spellcheck="false" autofocus>
+                <button id="vault-submit" type="submit" aria-label="Unlock">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14M13 5l7 7-7 7"/>
+                    </svg>
+                </button>
+            </form>
+            <div id="vault-error"></div>
+            <div class="vault-hint">End-to-End Encrypted Memories & Music</div>
+        </div>
+    </div>
     
     <div id="ui-layer">
         <div id="title-group">
@@ -1649,8 +1771,9 @@
                 composer.setSize(window.innerWidth, window.innerHeight); 
             });
             
-            // --- 4. 键盘监听：Y 键隐藏 UI ---
+            // --- 4. 键盘监听：Y 键隐藏 UI（输入密码时忽略） ---
             window.addEventListener('keydown', (e) => {
+                if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
                 if (e.key.toLowerCase() === 'y') {
                     const ui = document.getElementById('ui-layer');
                     const camWrapper = document.getElementById('webcam-wrapper');
@@ -1743,7 +1866,26 @@
             const musicInput = document.getElementById('music-input');
             const audioEl = document.getElementById('bg-music');
             const btnMusic = document.getElementById('btn-bg-music');
-            btnMusic.onclick = (e) => { e.stopPropagation(); musicInput.click(); };
+            // 单击播放/暂停自带音乐；双击或尚未加载音乐时打开本地选曲
+            btnMusic.onclick = (e) => {
+                e.stopPropagation();
+                if (audioEl.src) {
+                    setupAudioAnalyzer(audioEl);
+                    if (audioEl.paused) {
+                        audioEl.play().then(() => {
+                            btnMusic.classList.add('active');
+                            document.getElementById('status-msg').textContent = 'Music Playing · Double-click Music to change track';
+                        }).catch(console.warn);
+                    } else {
+                        audioEl.pause();
+                        btnMusic.classList.remove('active');
+                        document.getElementById('status-msg').textContent = 'Music Paused';
+                    }
+                } else {
+                    musicInput.click();
+                }
+            };
+            btnMusic.ondblclick = (e) => { e.stopPropagation(); musicInput.click(); };
             musicInput.onchange = (e) => { 
                 if(e.target.files[0]) {
                     const fileName = e.target.files[0].name.replace(/\.[^/.]+$/, '');
@@ -1763,7 +1905,168 @@
             };
         }
 
+        // --- 5. 端到端 AES-256-GCM 加密相册与音乐解锁系统 ---
+        function b64ToBytes(b64) {
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return arr;
+        }
+
+        async function deriveVaultKey(passcode, saltBytes, iterations) {
+            const enc = new TextEncoder();
+            const baseKey = await crypto.subtle.importKey(
+                'raw', enc.encode(passcode), 'PBKDF2', false, ['deriveKey']
+            );
+            return crypto.subtle.deriveKey(
+                { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
+                baseKey,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['decrypt']
+            );
+        }
+
+        async function decryptVaultBytes(key, combinedBuf) {
+            const bytes = new Uint8Array(combinedBuf);
+            const iv = bytes.slice(0, 12);
+            const ciphertext = bytes.slice(12);
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+        }
+
+        async function loadEncryptedVaultMedia(key, manifest) {
+            const statusEl = document.getElementById('status-msg');
+            const audioEl = document.getElementById('bg-music');
+            const btnMusic = document.getElementById('btn-bg-music');
+
+            // 1. 优先解密并自动播放自带背景音乐 (Last Christmas)
+            if (manifest.bgm) {
+                try {
+                    const res = await fetch(`./assets/vault/${manifest.bgm}`);
+                    const encBuf = await res.arrayBuffer();
+                    const decBuf = await decryptVaultBytes(key, encBuf);
+                    const blob = new Blob([decBuf], { type: manifest.bgmMime || 'audio/mpeg' });
+                    audioEl.src = URL.createObjectURL(blob);
+                    audioEl.currentTime = 0;
+                    setupAudioAnalyzer(audioEl);
+                    audioEl.play().then(() => {
+                        btnMusic.classList.add('active');
+                    }).catch(() => {});
+                } catch (err) {
+                    console.warn('BGM decrypt/play failed:', err);
+                }
+            }
+
+            // 2. 并发分批解密 37 张加密照片并优雅挂上圣诞树
+            const photos = manifest.photos || [];
+            const total = photos.length;
+            let loaded = 0;
+            const loader = new THREE.TextureLoader();
+
+            const loadOne = async (fileName) => {
+                try {
+                    const res = await fetch(`./assets/vault/${fileName}`);
+                    const encBuf = await res.arrayBuffer();
+                    const decBuf = await decryptVaultBytes(key, encBuf);
+                    const blob = new Blob([decBuf], { type: manifest.photoMime || 'image/jpeg' });
+                    const url = URL.createObjectURL(blob);
+                    await new Promise((resolve) => {
+                        loader.load(url, (tex) => {
+                            tex.colorSpace = THREE.SRGBColorSpace;
+                            addPhotoToScene(tex);
+                            URL.revokeObjectURL(url);
+                            loaded++;
+                            statusEl.textContent = (loaded < total)
+                                ? `Unlocking Memories (${loaded} / ${total})...`
+                                : `${total} Memories Unlocked · Click any photo to focus`;
+                            resolve();
+                        }, undefined, () => resolve());
+                    });
+                } catch (err) {
+                    console.warn('Photo decrypt failed:', fileName, err);
+                }
+            };
+
+            const concurrency = 4;
+            let cursor = 0;
+            const workers = Array.from({ length: Math.min(concurrency, total) }, async () => {
+                while (cursor < total) {
+                    const idx = cursor++;
+                    await loadOne(photos[idx]);
+                }
+            });
+            await Promise.all(workers);
+        }
+
+        function setupVaultGate() {
+            const gate = document.getElementById('vault-gate');
+            const form = document.getElementById('vault-form');
+            const input = document.getElementById('vault-input');
+            const submitBtn = document.getElementById('vault-submit');
+            const errorEl = document.getElementById('vault-error');
+
+            if (!gate || !form) return;
+
+            let cachedManifest = null;
+            fetch('./assets/vault/manifest.json')
+                .then(r => r.ok ? r.json() : null)
+                .then(m => { cachedManifest = m; })
+                .catch(() => {});
+
+            const triggerShake = (msg) => {
+                errorEl.textContent = msg;
+                form.classList.remove('shake');
+                void form.offsetWidth;
+                form.classList.add('shake');
+                input.select();
+            };
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const passcode = input.value.trim();
+                if (!passcode) {
+                    triggerShake('Please enter passcode');
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                errorEl.textContent = 'Verifying...';
+
+                try {
+                    if (!cachedManifest) {
+                        const res = await fetch('./assets/vault/manifest.json');
+                        if (!res.ok) throw new Error('Vault manifest missing');
+                        cachedManifest = await res.json();
+                    }
+
+                    const saltBytes = b64ToBytes(cachedManifest.salt);
+                    const key = await deriveVaultKey(passcode, saltBytes, cachedManifest.iterations);
+                    const checkBytes = b64ToBytes(cachedManifest.check);
+                    const decCheck = await decryptVaultBytes(key, checkBytes.buffer);
+                    const decoded = new TextDecoder().decode(decCheck);
+
+                    if (decoded !== 'NORDIC_FROST_VAULT_OK') {
+                        throw new Error('Mismatch');
+                    }
+
+                    // 校验通过：趁用户点击手势提前激活 AudioContext，解锁界面并解密媒体
+                    setupAudioAnalyzer(document.getElementById('bg-music'));
+                    errorEl.textContent = '';
+                    gate.classList.add('unlocked');
+                    document.body.classList.remove('locked');
+                    document.getElementById('status-msg').textContent = 'Vault Unlocked · Loading Memories...';
+                    setTimeout(() => gate.remove(), 950);
+
+                    loadEncryptedVaultMedia(key, cachedManifest);
+                } catch (err) {
+                    triggerShake('Invalid Passcode');
+                    submitBtn.disabled = false;
+                }
+            });
+        }
+
         init();
+        setupVaultGate();
     </script>
 </body>
 </html>
